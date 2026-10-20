@@ -1,0 +1,119 @@
+# Copyright (c) 2026 IBM Corp.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Question / Help
+description: Ask a question or request help using contract-plugin-ccco
+title: "[Question]: "
+labels: ["question", "help wanted"]
+assignees:
+  - Rohit-Singh43-1
+  - ANJANA-A-R-K 
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reaching out! Please provide details about your question to help us assist you better.
+
+  - type: checkboxes
+    id: prerequisites
+    attributes:
+      label: Prerequisites
+      description: Please verify these before asking your question
+      options:
+        - label: I have searched [existing issues](https://github.com/ibm-hyper-protect/contract-plugin-ccco/issues) for similar questions
+          required: true
+        - label: I have read the [documentation](https://ibm-hyper-protect.github.io/contract-plugin-ccco/)
+          required: true
+        - label: I have checked the [README](https://github.com/ibm-hyper-protect/contract-plugin-ccco/blob/main/README.md)
+          required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Question Category
+      description: What is your question about?
+      options:
+        - Installation / Setup
+        - Command Usage
+        - Contract Generation
+        - Certificate Management
+        - Image Selection
+        - Attestation Decryption
+        - Network Configuration
+        - Base64 Encoding
+        - String Encryption
+        - Error Troubleshooting
+        - Best Practices
+        - Integration
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your Question
+      description: What would you like to know?
+      placeholder: |
+        I'm trying to...
+        I need help with...
+        How do I...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context / What You've Tried
+      description: Provide context about what you're trying to accomplish and what you've already tried
+      placeholder: |
+        I'm working on: ...
+        I've tried: ...
+        I'm stuck because: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Relevant Command
+      description: If applicable, provide the CLI command you're asking about
+      render: bash
+      placeholder: |
+        contract-plugin-ccco command \
+          --flag value \
+          --option file.yaml
+
+  - type: input
+    id: cli-version
+    attributes:
+      label: CLI Version
+      description: Output of `contract-plugin-ccco --version` (if applicable)
+      placeholder: "contract-plugin-ccco version 1.7.0"
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating System
+      description: What OS are you using? (if applicable)
+      placeholder: "macOS 14.0, Ubuntu 22.04, Windows 11"
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Add any other context or information that might help
+      placeholder: Any other details that might be relevant...
