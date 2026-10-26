@@ -23,12 +23,12 @@ This document lists the maintainers of the `contract-plugin-ccco` project, their
 
 | Name      | GitHub Handle | Role          | Email | Focus Areas |
 |-----------|---------------|---------------|-------|-------------|
-| Dirk Herrendörfer | [@dherrend](https://github.com/dherrend) | Maintainer Lead | d.herrendoerfer@de.ibm.com | Overall project direction, releases, core features |
-| Sashwat K | [@Sashwat-K](https://github.com/Sashwat-K) | Maintainer Lead | Sashwat.K@ibm.com | Overall project direction, releases, core features |
-| Lokesh Puthalapattu | [@Lokesh-Puthalapattu](https://github.com/Lokesh-Puthalapattu) | Security Lead | lokesh.puthalapattu@ibm.com | Lead Security |
-| Anjana A R K | [@ANJANA-A-R-K](https://github.com/ANJANA-A-R-K) | Maintainer | ANJANA.A.R.K1@ibm.com | Releases and core features |
-| Rohit Singh | [@Rohit-Singh43-1](https://github.com/Rohit-Singh43-1) | Maintainer | Rohit.Singh@ibm.com | Releases and core features |
-| Vikas Sharma | [@vikas-sharma24](https://github.com/vikas-sharma24) | Maintainer | Vikas.Sharma24@ibm.com | Releases and core features |
+| Anjana A R K | [@ANJANA-A-R-K](https://github.com/ANJANA-A-R-K) | Lead Maintainer | ANJANA.A.R.K1@ibm.com | Overall project direction, releases, core features |
+| Rohit Singh | [@Rohit-Singh43-1](https://github.com/Rohit-Singh43-1) | Lead Maintainer | Rohit.Singh@ibm.com | Overall project direction, releases, core features |
+| Lokesh Puthalapattu | [@Lokesh-Puthalapattu](https://github.com/Lokesh-Puthalapattu) | Security Lead | lokesh.puthalapattu@ibm.com | Lead Security, security vulnerabilities |
+| Dirk Herrendörfer | [@dherrend](https://github.com/dherrend) | Advisory Maintainer | d.herrendoerfer@de.ibm.com | Guide and support Lead Maintainers, repository standards |
+| Sashwat K | [@Sashwat-K](https://github.com/Sashwat-K) | Advisory Maintainer | Sashwat.K@ibm.com | Guide and support Lead Maintainers, repository standards |
+| Vikas Sharma | [@vikas-sharma24](https://github.com/vikas-sharma24) | Advisory Maintainer | Vikas.Sharma24@ibm.com | Guide and support Lead Maintainers, repository standards |
 
 ## Roles and Responsibilities
 
@@ -40,6 +40,10 @@ The Lead Maintainer is responsible for:
   - Setting the technical direction and roadmap
   - Making final decisions on major architectural changes
   - Coordinating with IBM Confidential Computing team
+
+- **Feature Development**
+  - Designing, implementing, and delivering new features and core plugin capabilities
+  - Driving repository enhancements and technical improvements
 
 - **Release Management**
   - Managing release schedules and versioning
@@ -60,6 +64,15 @@ The Lead Maintainer is responsible for:
   - Responding to security reports
   - Coordinating security fixes and disclosures
   - Managing security advisories
+
+### Advisory Maintainer
+
+The Advisory Maintainer is responsible for:
+
+- **Guidance and Support**
+  - Guiding and supporting the Lead Maintainers with respect to repository standards, code quality, and best practices
+  - Providing strategic technical advice on major architectural decisions
+  - Sharing historical context and project insights to help the team navigate complex issues
 
 ### Maintainer Responsibilities
 
