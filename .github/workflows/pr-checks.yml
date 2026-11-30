@@ -17,6 +17,7 @@ name: Contract Plugin CCCO - PR Checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - main
 
