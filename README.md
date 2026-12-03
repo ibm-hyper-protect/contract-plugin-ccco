@@ -60,7 +60,10 @@ IBM Confidential Computing services protect data in use by leveraging the IBM Se
   - Peer Pod and Baremetal solutions
   - Optional embedding of extra root certificates into `cdh.toml`
   - Reads the contract from a file or standard input
-- **Go library** — The same logic is available to Go programs through `pkg/initdata`
+- **`image-spec`** — Fetch OCI image metadata from a registry and generate a Kubernetes pod YAML template for the `registryMapping` feature of workload contracts
+  - Env, entrypoint, user and port overrides taken from the image config
+  - Public images anonymously, private images with `--username` / `--password`
+- **Go library** — The same logic is available to Go programs through `pkg/initdata` and `pkg/imagespec`
 - **Prebuilt binaries** for Linux (amd64, arm64, s390x, ppc64le), macOS (amd64, arm64) and Windows (amd64, arm64), each published with a SHA-256 checksum and a CycloneDX SBOM
 
 ## Installation
@@ -130,7 +133,26 @@ contract-cli ccco initdata \
 cat signed_encrypted_contract.yaml | contract-cli ccco initdata --in -
 ```
 
+**Generate a pod YAML template from an image:**
+
+```bash
+contract-cli ccco image-spec --in quay.io/sclorg/postgresql-15-c9s:latest
+```
+
+**Private registry, saved to a file:**
+
+```bash
+contract-cli ccco image-spec \
+  --in us.icr.io/my-ns/my-app:latest \
+  --container-name my-app \
+  --username iamapikey \
+  --password <API_KEY> \
+  --out my-app-pod.yaml
+```
+
 ## Usage
+
+### initdata
 
 ```bash
 contract-cli ccco initdata [flags]
@@ -144,26 +166,46 @@ contract-cli ccco initdata [flags]
 | `--out` | string | No | Path to store gzipped & encoded initdata value |
 | `-h, --help` | - | No | Display help information |
 
+### image-spec
+
+```bash
+contract-cli ccco image-spec [flags]
+```
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--in` | string | Yes | Fully-qualified image reference to inspect (e.g. `quay.io/fedora/fedora:38`) |
+| `--out` | string | No | Path to write the generated pod YAML template (prints to stdout when omitted) |
+| `--username` | string | No | Registry username for private image access |
+| `--password` | string | No | Registry password / API key for private image access |
+| `--container-name` | string | No | Container name in the generated pod spec (default: derived from image name) |
+| `-h, --help` | - | No | Display help information |
+
 See the [command reference](docs/README.md) for details.
 
 ## Using as a Go Library
 
-The initdata logic is exposed as a public Go package:
+The command logic is exposed as public Go packages:
 
 ```go
-import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+import (
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/imagespec"
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+)
 
 encoded, inputSHA256, outputSHA256, err := initdata.CccoInitdata(contractYAML, "", nil)
+
+podYAML, imageUser, inputSHA256, outputSHA256, err := imagespec.CccoGenerateImageSpec("quay.io/fedora/fedora:38", "", "", "")
 ```
 
-The function has the same signature and behavior as `contract.CccoInitdata` in [contract-go](https://github.com/ibm-hyper-protect/contract-go). See the [API documentation](pkg/docs/README.md).
+`initdata.CccoInitdata` has the same signature and behavior as `contract.CccoInitdata`, and `imagespec.CccoGenerateImageSpec` as `imagespec.CccoGenerateImageSpec`, in [contract-go](https://github.com/ibm-hyper-protect/contract-go). See the [API documentation](pkg/docs/README.md).
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
 | [Command Reference](docs/README.md) | Usage, flags and examples for every plugin command |
-| [Public API](pkg/docs/README.md) | Go API reference for `pkg/initdata` |
+| [Public API](pkg/docs/README.md) | Go API reference for `pkg/initdata` and `pkg/imagespec` |
 | [Plugin Developer Guide](https://github.com/ibm-hyper-protect/contract-cli/blob/main/docs/plugins.md) | How `contract-cli` plugins are built, named, released and installed |
 | [Contributing](CONTRIBUTING.md) | How to contribute |
 | [Maintainers](MAINTAINERS.md) | Release process |
