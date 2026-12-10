@@ -22,37 +22,21 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"text/template"
 	"time"
 )
 
-// CCCO initdata.toml file template without sehdr bin.
+// CCCO initdata.toml file template. The sehdr entry is rendered only when HdrBin is set, and the
+// cdh.toml and aa.toml entries only when there are extra root certificates.
 const tomlTemplate = `
 algorithm = "sha384"
 version = "0.1.0"
 
 [data]
-"contract.yaml" = '''{{ .Contract }}'''
-`
-
-// CCCO initdata.toml file template with sehdr bin.
-const tomlTemplateWithHdr = `
-algorithm = "sha384"
-version = "0.1.0"
-
-[data]
-"contract.yaml" = '''{{ .Contract }}
+"contract.yaml" = '''{{ .Contract }}{{ if .HdrBin }}
 boot: |
-    sehdr: {{ .HdrBin }}'''
-`
-
-// CCCO initdata.toml file template without sehdr bin but with extra root certificates.
-const tomlTemplateWithCerts = `
-algorithm = "sha384"
-version = "0.1.0"
-
-[data]
-"contract.yaml" = '''{{ .Contract }}'''
+    sehdr: {{ .HdrBin }}{{ end }}'''{{ if .ExtraRootCertificates }}
 "cdh.toml" = '''
 socket = "unix:///run/confidential-containers/cdh.sock"
 
@@ -62,40 +46,14 @@ url = "http://example.io:8080"
 
 [image]
 authenticated_registry_credentials_uri = "file:///etc/auth.json"
-extra_root_certificates = [{{ range .ExtraRootCertificates }}"""
-{{ . }}
+extra_root_certificates = [{{ range $i, $c := .ExtraRootCertificates }}{{ if $i }},{{ end }}
+"""
+{{ $c }}
 """{{ end }}
 ]
 '''
 "aa.toml" = '''
-'''
-`
-
-// CCCO initdata.toml file template with sehdr bin and extra root certificates.
-const tomlTemplateWithHdrAndCerts = `
-algorithm = "sha384"
-version = "0.1.0"
-
-[data]
-"contract.yaml" = '''{{ .Contract }}
-boot: |
-    sehdr: {{ .HdrBin }}'''
-"cdh.toml" = '''
-socket = "unix:///run/confidential-containers/cdh.sock"
-
-[kbc]
-name = "offline_fs_kbc"
-url = "http://example.io:8080"
-
-[image]
-authenticated_registry_credentials_uri = "file:///etc/auth.json"
-extra_root_certificates = [{{ range .ExtraRootCertificates }}"""
-{{ . }}
-"""{{ end }}
-]
-'''
-"aa.toml" = '''
-'''
+'''{{ end }}
 `
 
 // tomlTemplateData structure to hold template variables.
@@ -123,26 +81,17 @@ func CccoInitdata(contract, encodedHdrBin string, extraRootCerts []string) (stri
 		return "", "", "", fmt.Errorf("required parameter is empty")
 	}
 
+	if err := validateTomlSafe(contract, encodedHdrBin, extraRootCerts); err != nil {
+		return "", "", "", err
+	}
+
 	templateData := tomlTemplateData{
 		Contract:              contract,
 		HdrBin:                encodedHdrBin,
 		ExtraRootCertificates: extraRootCerts,
 	}
 
-	var selectedTemplate string
-	hasCerts := len(extraRootCerts) > 0
-
-	if encodedHdrBin != "" && hasCerts {
-		selectedTemplate = tomlTemplateWithHdrAndCerts
-	} else if encodedHdrBin != "" {
-		selectedTemplate = tomlTemplateWithHdr
-	} else if hasCerts {
-		selectedTemplate = tomlTemplateWithCerts
-	} else {
-		selectedTemplate = tomlTemplate
-	}
-
-	tmpl, err := template.New("toml").Parse(selectedTemplate)
+	tmpl, err := template.New("toml").Parse(tomlTemplate)
 	if err != nil {
 		return "", "", "", fmt.Errorf("failed while parsing the template toml %w", err)
 	}
@@ -160,6 +109,28 @@ func CccoInitdata(contract, encodedHdrBin string, extraRootCerts []string) (stri
 
 	encodedString := base64.StdEncoding.EncodeToString(compressedBytes)
 	return encodedString, computeSha256(contract), computeSha256(encodedString), nil
+}
+
+// validateTomlSafe rejects input that would terminate the TOML string it is embedded in.
+// The contract and header are written into a triple single-quoted literal string, and each
+// certificate into a triple double-quoted string nested inside the cdh.toml literal. text/template
+// does not escape any of this, so an embedded delimiter would end the string early and produce
+// invalid or altered TOML.
+func validateTomlSafe(contract, encodedHdrBin string, extraRootCerts []string) error {
+	const literalDelimiter, basicDelimiter = "'''", `"""`
+
+	if strings.Contains(contract, literalDelimiter) {
+		return fmt.Errorf("contract must not contain %s", literalDelimiter)
+	}
+	if strings.Contains(encodedHdrBin, literalDelimiter) {
+		return fmt.Errorf("sehdr must not contain %s", literalDelimiter)
+	}
+	for i, cert := range extraRootCerts {
+		if strings.Contains(cert, literalDelimiter) || strings.Contains(cert, basicDelimiter) {
+			return fmt.Errorf("extra root certificate %d must not contain %s or %s", i+1, literalDelimiter, basicDelimiter)
+		}
+	}
+	return nil
 }
 
 // gzipInitdataString compresses the TOML string using standard gzip with zeroed ModTime for determinism.

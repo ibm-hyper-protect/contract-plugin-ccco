@@ -54,7 +54,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -64,55 +64,46 @@ jobs:
           latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "none")
           echo "latest_tag=$latest_tag" >> $GITHUB_OUTPUT
 
-      - name: Cache Node modules
-        uses: actions/cache@v6
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Determine dry run mode
         id: dry_run
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ github.event.inputs.dryRun }}
+          REF: ${{ github.ref }}
         run: |
           dry_run=true
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.dryRun }}" != "true" ]]; then
-            dry_run=false
-          elif [[ "${{ github.ref }}" == "refs/heads/${{ env.DEFAULT_BRANCH }}" ]]; then
-            dry_run=false
-          elif [[ "${{ github.ref }}" =~ ^refs/heads/v[0-9]+(\.[0-9]+)?$ ]]; then
+          # An explicit dry-run request always wins, even on the default branch.
+          if [[ "$EVENT" == "workflow_dispatch" && "$DRY_RUN_INPUT" == "true" ]]; then
+            dry_run=true
+          elif [[ "$REF" == "refs/heads/$DEFAULT_BRANCH" || "$REF" =~ ^refs/heads/v[0-9]+(\.[0-9]+)?$ ]]; then
             dry_run=false
           fi
           echo "dry_run=$dry_run" >> $GITHUB_OUTPUT
 
       - name: Semantic Release
-        run: |
-          if [[ "${{ steps.dry_run.outputs.dry_run }}" == "true" ]]; then
-            npx -p @semantic-release/changelog \
-                -p @semantic-release/commit-analyzer \
-                -p @semantic-release/git \
-                -p @semantic-release/github \
-                -p @semantic-release/release-notes-generator \
-                -p conventional-changelog-conventionalcommits@8 \
-                -p semantic-release \
-                semantic-release --dry-run
-          else
-            npx -p @semantic-release/changelog \
-                -p @semantic-release/commit-analyzer \
-                -p @semantic-release/git \
-                -p @semantic-release/github \
-                -p @semantic-release/release-notes-generator \
-                -p conventional-changelog-conventionalcommits@8 \
-                -p semantic-release \
-                semantic-release
-          fi
         env:
+          DRY_RUN: ${{ steps.dry_run.outputs.dry_run }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          args=()
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          # Exact versions keep releases reproducible. semantic-release 26.x needs Node >= 26.13,
+          # so stay on 25.x while NODE_VERSION is 24.
+          npx -p @semantic-release/changelog@7.0.0 \
+              -p @semantic-release/commit-analyzer@13.0.1 \
+              -p @semantic-release/git@11.0.1 \
+              -p @semantic-release/github@12.0.11 \
+              -p @semantic-release/release-notes-generator@14.1.1 \
+              -p conventional-changelog-conventionalcommits@8.0.0 \
+              -p semantic-release@25.0.9 \
+              semantic-release "${args[@]}"
 
       - name: Check if new release was created
         id: check_release
@@ -146,18 +137,18 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ needs.release.outputs.release_tag }}
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
 
       - name: Cache Go modules
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/go-build
@@ -171,7 +162,7 @@ jobs:
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: "~> v2"

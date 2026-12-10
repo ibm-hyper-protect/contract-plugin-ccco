@@ -52,15 +52,16 @@ jobs:
 
   force-push-check:
     runs-on: ubuntu-latest
-    # Only meaningful when a new push updates the PR branch; skip for bots.
+    # github.event.before / after are only populated on `synchronize` (a new push to the PR
+    # branch); on `reopened` they are empty. Skip for bots.
     if: |
       github.actor != 'renovate[bot]' &&
       github.actor != 'dependabot[bot]' &&
-      (github.event.action == 'synchronize' || github.event.action == 'reopened')
+      github.event.action == 'synchronize'
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Need enough history to check ancestry between before/after SHAs.
           fetch-depth: 0
@@ -102,15 +103,13 @@ jobs:
       github.actor != 'dependabot[bot]'
     permissions:
       contents: read
-      pull-requests: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
 
       - name: Validate PR title and HEAD commit message
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |

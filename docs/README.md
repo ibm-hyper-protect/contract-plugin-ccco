@@ -143,6 +143,7 @@ cat signed_encrypted_contract.yaml | contract-cli ccco initdata --in -
 - The SE header binary file is automatically encoded to base64 before being included in the initdata
 - When `--extra_root_certificates` is provided, the certificates are embedded in a `cdh.toml` entry inside the initdata with an `aa.toml` entry included automatically
 - `--extra_root_certificates` can be specified multiple times to include more than one certificate
+- The contract, SE header and certificates are embedded in TOML strings without escaping, so the command fails with a `must not contain` error if any of them contains `'''` (certificates also must not contain `"""`). Valid PEM certificates and signed contracts never do
 - Output is gzipped and base64 encoded, ready to use as an initdata annotation
 
 #### Migrating from `contract-cli initdata`

@@ -178,19 +178,34 @@ func main() {
 - CCCO (IBM Confidential Computing Containers for Red Hat OpenShift Container Platform).
 - Supports both Peerpod and Baremetal Solutions.
 
-**Template Selection:**
+**Output Sections:**
 
-| `encodedHdrBin` | `extraRootCerts` | Template used |
-|-----------------|------------------|---------------|
+A single TOML template is rendered. The `encodedHdrBin` and `extraRootCerts` parameters decide which sections it contains:
+
+| `encodedHdrBin` | `extraRootCerts` | Sections rendered |
+|-----------------|------------------|-------------------|
 | empty | nil / empty | Standard TOML (no sehdr, no cdh.toml) |
 | provided | nil / empty | TOML with `boot: \| sehdr:` section |
 | empty | provided | TOML with `cdh.toml` and `aa.toml` containing `extra_root_certificates` array |
 | provided | provided | TOML with both `boot: \| sehdr:` and `cdh.toml`/`aa.toml` sections |
 
-When `extraRootCerts` is provided the generated `initdata.toml` uses `algorithm = "sha384"` and includes a `cdh.toml` entry inside `[data]` with the certificates formatted as a TOML array of multi-line strings, plus an empty `aa.toml` entry.
+When `extraRootCerts` is provided the generated `initdata.toml` uses `algorithm = "sha384"` and includes a `cdh.toml` entry inside `[data]` with the certificates formatted as a comma-separated TOML array of multi-line strings, plus an empty `aa.toml` entry. The generated TOML is valid for any number of certificates.
+
+**Input Restrictions:**
+
+The contract, SE header and certificates are embedded in TOML strings without escaping, so input containing the delimiter of its string is rejected:
+
+| Input | Must not contain |
+|-------|------------------|
+| `contract` | `'''` |
+| `encodedHdrBin` | `'''` |
+| each `extraRootCerts` entry | `'''` or `"""` |
+
+Quotes shorter than the delimiter (for example a single `'` or `""`) are allowed. Valid PEM certificates and signed contracts never contain these sequences.
 
 **Common Errors:**
 - `"required parameter is empty"` - Contract parameter is empty
+- `"... must not contain ..."` - The contract, SE header or a certificate contains a TOML string delimiter (see Input Restrictions)
 - `"failed while parsing the template toml"` - Error while parsing the initdata TOML template
 - `"failed while creating initdata.toml"` - Failed while rendering the encrypted contract into the template
 - `"failed while gzipping initdata"` - Failed while compressing the initdata.toml content

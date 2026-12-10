@@ -485,6 +485,9 @@ make test
 # Or simply
 make
 
+# Run tests with the race detector (needs a C toolchain; used in CI)
+make test-race
+
 # Run tests with coverage
 make test-cover
 

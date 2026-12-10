@@ -19,11 +19,14 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/pelletier/go-toml/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -254,4 +257,78 @@ func TestCccoInitdata_DoesNotMutateInput(t *testing.T) {
 	_, _, _, err := CccoInitdata("contract: data", "", certs)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"cert-a", "cert-b"}, certs)
+}
+
+// The initdata must be valid TOML, and its embedded cdh.toml must parse with every cert
+// preserved in order, for 1, 2 and 3 certs, with and without the SE header.
+func TestCccoInitdata_ExtraRootCertsParseAsTOML(t *testing.T) {
+	contractBytes, err := os.ReadFile(filepath.Clean(sampleSignedContractPath))
+	require.NoError(t, err)
+
+	for _, hdr := range []string{"", contractGoBase64Header} {
+		for _, count := range []int{1, 2, 3} {
+			name := fmt.Sprintf("hdr=%t/certs=%d", hdr != "", count)
+			t.Run(name, func(t *testing.T) {
+				certs := make([]string, count)
+				for i := range certs {
+					pem, err := os.ReadFile(writeTestCertPEM(t, fmt.Sprintf("root-ca-%d", i+1)))
+					require.NoError(t, err)
+					certs[i] = string(pem)
+				}
+
+				encoded, _, _, err := CccoInitdata(string(contractBytes), hdr, certs)
+				require.NoError(t, err)
+
+				var initdata struct {
+					Data map[string]string `toml:"data"`
+				}
+				require.NoError(t, toml.Unmarshal([]byte(decodeInitdata(t, encoded)), &initdata))
+				require.Contains(t, initdata.Data, "cdh.toml")
+
+				var cdh struct {
+					Image struct {
+						ExtraRootCertificates []string `toml:"extra_root_certificates"`
+					} `toml:"image"`
+				}
+				require.NoError(t, toml.Unmarshal([]byte(initdata.Data["cdh.toml"]), &cdh))
+
+				require.Len(t, cdh.Image.ExtraRootCertificates, count)
+				for i, cert := range certs {
+					assert.Equal(t, strings.TrimSpace(cert), strings.TrimSpace(cdh.Image.ExtraRootCertificates[i]))
+				}
+			})
+		}
+	}
+}
+
+// Input containing the TOML string delimiter it is embedded in must be rejected rather than
+// producing invalid or altered TOML.
+func TestCccoInitdata_RejectsTomlDelimiters(t *testing.T) {
+	tests := []struct {
+		name, contract, hdr string
+		certs               []string
+	}{
+		{"contract with literal delimiter", "a: b'''\n[evil]", "", nil},
+		{"header with literal delimiter", "contract: data", "aa'''bb", nil},
+		{"cert with basic delimiter", "contract: data", "", []string{"ok", `x"""y`}},
+		{"cert with literal delimiter", "contract: data", "", []string{"x'''y"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, _, err := CccoInitdata(tt.contract, tt.hdr, tt.certs)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "must not contain")
+		})
+	}
+}
+
+// Quotes short of the delimiter are still valid TOML and must keep working.
+func TestCccoInitdata_AllowsQuotesShortOfDelimiter(t *testing.T) {
+	encoded, _, _, err := CccoInitdata(`a: 'x' ''y'' "z"`, "", []string{`c "" ''`})
+	require.NoError(t, err)
+
+	var initdata struct {
+		Data map[string]string `toml:"data"`
+	}
+	require.NoError(t, toml.Unmarshal([]byte(decodeInitdata(t, encoded)), &initdata))
 }
