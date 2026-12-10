@@ -33,7 +33,7 @@ on:
 env:
   # Currently no way to detect automatically
   DEFAULT_BRANCH: main
-  GO_VERSION: 1.27.1 # renovate: datasource=golang-version depName=golang
+  GO_VERSION: 1.27.4 # renovate: datasource=golang-version depName=golang
   NODE_VERSION: 24
 
 jobs:
@@ -134,8 +134,8 @@ jobs:
           fi
 
   # Build the per-platform binaries and attach them (plus checksums.txt) to the
-  # release that semantic-release just created. This is exactly what
-  # 'contract-cli plugin install' consumes: no archives, packages, images or signatures.
+  # release that semantic-release just created, along with a CycloneDX SBOM per binary.
+  # 'contract-cli plugin install' consumes only the binaries and checksums.txt.
   package:
     needs: [release]
     if: needs.release.outputs.new_release == 'true'
@@ -165,6 +165,10 @@ jobs:
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
           restore-keys: |
             ${{ runner.os }}-go-
+
+      # Install syft for SBOM generation
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7

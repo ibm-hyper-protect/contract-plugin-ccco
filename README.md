@@ -61,7 +61,7 @@ IBM Confidential Computing services protect data in use by leveraging the IBM Se
   - Optional embedding of extra root certificates into `cdh.toml`
   - Reads the contract from a file or standard input
 - **Go library** — The same logic is available to Go programs through `pkg/initdata`
-- **Prebuilt binaries** for Linux (amd64, arm64, s390x, ppc64le), macOS (amd64, arm64) and Windows (amd64, arm64), each published with a SHA-256 checksum
+- **Prebuilt binaries** for Linux (amd64, arm64, s390x, ppc64le), macOS (amd64, arm64) and Windows (amd64, arm64), each published with a SHA-256 checksum and a CycloneDX SBOM
 
 ## Installation
 
@@ -172,7 +172,7 @@ The function has the same signature and behavior as `contract.CccoInitdata` in [
 
 ### Prerequisites
 
-- Go 1.27.1 or later
+- Go 1.27.4 or later
 - [GoReleaser](https://goreleaser.com/) (only for `make snapshot` / `make release-local`)
 - [golangci-lint](https://golangci-lint.run/) (only for `make lint`)
 
@@ -216,14 +216,17 @@ Each command has a sub-package of the same name under `lib/` and `pkg/` (for exa
 
 ## Releases
 
-Releases are automated. A pull request merged to `main` with a conventional commit title (`feat:`, `fix:`, ...) triggers [semantic-release](https://semantic-release.gitbook.io/), which tags the release and updates `CHANGELOG.md`. [GoReleaser](https://goreleaser.com/) then builds the per-platform binaries and attaches them, with `checksums.txt`, to the GitHub release.
+Releases are automated. A pull request merged to `main` with a conventional commit title (`feat:`, `fix:`, ...) triggers [semantic-release](https://semantic-release.gitbook.io/), which tags the release and updates `CHANGELOG.md`. [GoReleaser](https://goreleaser.com/) then builds the per-platform binaries and attaches them, with `checksums.txt` and a CycloneDX SBOM per binary (generated with [Syft](https://github.com/anchore/syft)), to the GitHub release.
 
 Release assets are named as `contract-cli` expects:
 
 ```
 contract-plugin-ccco-<os>-<arch>[.exe]
+contract-plugin-ccco-<os>-<arch>[.exe].sbom.cdx.json
 checksums.txt
 ```
+
+`contract-cli` installs only the binary and verifies it against `checksums.txt`; the SBOM files are for supply-chain consumers and are not used by the installer.
 
 See [MAINTAINERS.md](MAINTAINERS.md) for the full process.
 

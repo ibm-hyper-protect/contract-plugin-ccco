@@ -1,6 +1,6 @@
 module github.com/ibm-hyper-protect/contract-plugin-ccco
 
-go 1.27.1
+go 1.27.4
 
 require (
 	github.com/spf13/cobra v1.10.2

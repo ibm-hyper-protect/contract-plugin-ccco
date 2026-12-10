@@ -20,10 +20,12 @@
 # This repository is installed through 'contract-cli plugin install', which
 # downloads a single raw binary per platform from the GitHub release and verifies
 # it against a SHA-256 checksum file in the same release. The release therefore
-# contains only:
-#   contract-plugin-ccco-<os>-<arch>[.exe]   (raw binaries, NOT archives)
-#   checksums.txt                            (sha256sum format)
-# Anything else (archives, packages, images, SBOMs, signatures) is not consumed by
+# contains:
+#   contract-plugin-ccco-<os>-<arch>[.exe]                (raw binaries, NOT archives)
+#   contract-plugin-ccco-<os>-<arch>[.exe].sbom.cdx.json  (CycloneDX SBOM per binary)
+#   checksums.txt                                         (sha256sum format)
+# The installer matches assets by exact name, so the SBOMs are informational only.
+# Anything else (archives, packages, images, signatures) is not consumed by
 # contract-cli and must not be added here without changing the installer first.
 
 version: 2
@@ -71,6 +73,21 @@ archives:
     formats:
       - binary
     name_template: "{{ .Binary }}-{{ .Os }}-{{ .Arch }}"
+
+# SBOM (syft - CycloneDX), one document per uploaded binary. Requires 'syft' on PATH.
+# '${artifact}' is the raw binary; '${document}' is the generated file name.
+sboms:
+  - id: binaries
+    artifacts: binary
+    ids:
+      - binaries
+    documents:
+      - "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}{{ if eq .Os \"windows\" }}.exe{{ end }}.sbom.cdx.json"
+    cmd: syft
+    args:
+      - "${artifact}"
+      - "--output"
+      - "cyclonedx-json=${document}"
 
 # contract-cli accepts 'checksums.txt' (also <asset>.sha256, SHA256SUMS[.txt], *_checksums.txt).
 checksum:
