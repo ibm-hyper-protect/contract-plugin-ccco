@@ -1,0 +1,171 @@
+# Copyright (c) 2026 IBM Corp.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Contract Plugin CCCO - Release
+
+on:
+  workflow_run:
+    workflows:
+      - "Contract Plugin CCCO - Build & Test"
+    branches:
+      - main
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: 'Dry-Run'
+        default: 'true'
+        required: false
+
+env:
+  # Currently no way to detect automatically
+  DEFAULT_BRANCH: main
+  GO_VERSION: 1.27.4 # renovate: datasource=golang-version depName=golang
+  NODE_VERSION: 24
+
+jobs:
+  release:
+    if: |
+      github.repository == 'ibm-hyper-protect/contract-plugin-ccco' &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      new_release: ${{ steps.check_release.outputs.new_release }}
+      release_tag: ${{ steps.check_release.outputs.release_tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Get tags before release
+        id: before_release
+        run: |
+          latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "none")
+          echo "latest_tag=$latest_tag" >> $GITHUB_OUTPUT
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Determine dry run mode
+        id: dry_run
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ github.event.inputs.dryRun }}
+          REF: ${{ github.ref }}
+        run: |
+          dry_run=true
+          # An explicit dry-run request always wins, even on the default branch.
+          if [[ "$EVENT" == "workflow_dispatch" && "$DRY_RUN_INPUT" == "true" ]]; then
+            dry_run=true
+          elif [[ "$REF" == "refs/heads/$DEFAULT_BRANCH" || "$REF" =~ ^refs/heads/v[0-9]+(\.[0-9]+)?$ ]]; then
+            dry_run=false
+          fi
+          echo "dry_run=$dry_run" >> $GITHUB_OUTPUT
+
+      - name: Semantic Release
+        env:
+          DRY_RUN: ${{ steps.dry_run.outputs.dry_run }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          args=()
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          # Exact versions keep releases reproducible. semantic-release 26.x needs Node >= 26.13,
+          # so stay on 25.x while NODE_VERSION is 24.
+          npx -p @semantic-release/changelog@7.0.0 \
+              -p @semantic-release/commit-analyzer@13.0.1 \
+              -p @semantic-release/git@11.0.1 \
+              -p @semantic-release/github@12.0.11 \
+              -p @semantic-release/release-notes-generator@14.1.1 \
+              -p conventional-changelog-conventionalcommits@8.0.0 \
+              -p semantic-release@25.0.9 \
+              semantic-release "${args[@]}"
+
+      - name: Check if new release was created
+        id: check_release
+        if: steps.dry_run.outputs.dry_run == 'false'
+        run: |
+          # Fetch any new tags created by semantic-release
+          git fetch --tags --force
+
+          latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "none")
+          before_tag="${{ steps.before_release.outputs.latest_tag }}"
+
+          if [[ "$latest_tag" != "$before_tag" && "$latest_tag" != "none" ]]; then
+            echo "New release detected: $latest_tag"
+            echo "new_release=true" >> $GITHUB_OUTPUT
+            echo "release_tag=$latest_tag" >> $GITHUB_OUTPUT
+          else
+            echo "No new release was created"
+            echo "new_release=false" >> $GITHUB_OUTPUT
+          fi
+
+  # Build the per-platform binaries and attach them (plus checksums.txt) to the
+  # release that semantic-release just created, along with a CycloneDX SBOM per binary.
+  # 'contract-cli plugin install' consumes only the binaries and checksums.txt.
+  package:
+    needs: [release]
+    if: needs.release.outputs.new_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.release.outputs.release_tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Cache Go modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      # Install syft for SBOM generation
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -210,16 +210,17 @@ Before merging:
 
 Releases are fully automated via the CI/CD pipeline:
 
-1. Push commits to `main` using [conventional commit](https://www.conventionalcommits.org/) messages
-2. `semantic-release` determines the next version and creates a GitHub Release with changelog
-3. `GoReleaser` automatically builds, packages, signs, and publishes all artifacts:
-   - Binary archives (tar.gz/zip) for Linux, macOS, and Windows
-   - DEB and RPM packages for Linux
-   - Docker images to `ghcr.io/ibm-hyper-protect/contract-plugin-ccco`
-   - Homebrew cask update
-   - SHA256 checksums with cosign signatures
-   - CycloneDX SBOM for each platform
+1. Merge a pull request to `main` with a [conventional commit](https://www.conventionalcommits.org/) title
+2. `semantic-release` determines the next version, creates the tag and the GitHub Release with release notes, and commits the updated `CHANGELOG.md` to `main`
+3. `GoReleaser` builds the per-platform binaries and attaches them to that release:
+   - Raw binaries (not archives) `contract-plugin-ccco-<os>-<arch>[.exe]` for Linux, macOS and Windows
+   - `checksums.txt` (SHA-256), which `contract-cli plugin install` uses to verify the download
+   - A CycloneDX SBOM per binary, `contract-plugin-ccco-<os>-<arch>[.exe].sbom.cdx.json`
 4. Announce in relevant channels
+
+`contract-cli` downloads the binary by its exact asset name, so do not add archives, packages, container images or other assets to the release without changing the installer first. See [`.goreleaser.yaml`](.goreleaser.yaml) for the asset list.
+
+To check the release assets locally without publishing, run `make release-local` (requires `goreleaser` and `syft` on `PATH`). To test the release workflow without releasing, run it manually with `dryRun` set to `true`; a dry run never publishes, even from `main`.
 
 ## Acknowledgments
 

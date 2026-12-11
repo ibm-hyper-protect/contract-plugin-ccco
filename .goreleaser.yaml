@@ -1,0 +1,108 @@
+# Copyright (c) 2026 IBM Corp.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# GoReleaser configuration for contract-plugin-ccco
+# Documentation: https://goreleaser.com
+#
+# This repository is installed through 'contract-cli plugin install', which
+# downloads a single raw binary per platform from the GitHub release and verifies
+# it against a SHA-256 checksum file in the same release. The release therefore
+# contains:
+#   contract-plugin-ccco-<os>-<arch>[.exe]                (raw binaries, NOT archives)
+#   contract-plugin-ccco-<os>-<arch>[.exe].sbom.cdx.json  (CycloneDX SBOM per binary)
+#   checksums.txt                                         (sha256sum format)
+# The installer matches assets by exact name, so the SBOMs are informational only.
+# Anything else (archives, packages, images, signatures) is not consumed by
+# contract-cli and must not be added here without changing the installer first.
+
+version: 2
+
+project_name: contract-plugin-ccco
+
+builds:
+  - id: contract-plugin-ccco
+    main: .
+    binary: contract-plugin-ccco
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+      - s390x
+      - ppc64le
+    # Same platform matrix as contract-cli, so every platform that can run
+    # contract-cli can also install this plugin.
+    ignore:
+      - goos: darwin
+        goarch: s390x
+      - goos: darwin
+        goarch: ppc64le
+      - goos: windows
+        goarch: s390x
+      - goos: windows
+        goarch: ppc64le
+    ldflags:
+      - -s -w
+      - -X 'main.version={{ .Version }}'
+      - -X 'main.buildDate={{ .Date }}'
+      - -X 'main.osName={{ if eq .Os "linux" }}Linux{{ else if eq .Os "darwin" }}Darwin{{ else }}Windows{{ end }}'
+      - -X 'main.osArch={{ if eq .Arch "amd64" }}x86_64{{ else if eq .Arch "arm64" }}ARM64{{ else if eq .Arch "s390x" }}S390x{{ else }}Ppc64le{{ end }}'
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+# Upload the bare binaries. contract-cli looks for the exact asset name
+# contract-plugin-<name>-<os>-<arch>[.exe] and does not unpack archives.
+archives:
+  - id: binaries
+    formats:
+      - binary
+    name_template: "{{ .Binary }}-{{ .Os }}-{{ .Arch }}"
+
+# SBOM (syft - CycloneDX), one document per uploaded binary. Requires 'syft' on PATH.
+# '${artifact}' is the raw binary; '${document}' is the generated file name.
+sboms:
+  - id: binaries
+    artifacts: binary
+    ids:
+      - binaries
+    documents:
+      - "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}{{ if eq .Os \"windows\" }}.exe{{ end }}.sbom.cdx.json"
+    cmd: syft
+    args:
+      - "${artifact}"
+      - "--output"
+      - "cyclonedx-json=${document}"
+
+# contract-cli accepts 'checksums.txt' (also <asset>.sha256, SHA256SUMS[.txt], *_checksums.txt).
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+# Release notes and CHANGELOG.md are managed by semantic-release.
+changelog:
+  disable: true
+
+release:
+  github:
+    owner: ibm-hyper-protect
+    name: contract-plugin-ccco
+  # The release is created by semantic-release; only attach assets to it.
+  mode: keep-existing
+  prerelease: auto
+  name_template: "{{ .Tag }}"
