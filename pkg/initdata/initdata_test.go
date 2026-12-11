@@ -312,6 +312,7 @@ func TestCccoInitdata_RejectsTomlDelimiters(t *testing.T) {
 		{"header with literal delimiter", "contract: data", "aa'''bb", nil},
 		{"cert with basic delimiter", "contract: data", "", []string{"ok", `x"""y`}},
 		{"cert with literal delimiter", "contract: data", "", []string{"x'''y"}},
+		{"cert with backslash", "contract: data", "", []string{`ab\ncd`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

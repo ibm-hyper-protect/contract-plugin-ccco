@@ -174,7 +174,6 @@ The function has the same signature and behavior as `contract.CccoInitdata` in [
 
 - Go 1.27.4 or later
 - [GoReleaser](https://goreleaser.com/) (only for `make snapshot` / `make release-local`)
-- [golangci-lint](https://golangci-lint.run/) (only for `make lint`)
 
 ### Make targets
 
@@ -183,7 +182,6 @@ The function has the same signature and behavior as `contract.CccoInitdata` in [
 | `make build` | Build `build/contract-plugin-ccco` |
 | `make test` | Run tests with coverage |
 | `make test-race` | Run tests with the race detector and coverage (needs a C toolchain, as used in CI) |
-| `make lint` | Run `golangci-lint` |
 | `make fmt` | Format the code |
 | `make tidy` | Run `go mod tidy` |
 | `make snapshot` | Build all release binaries locally without publishing |

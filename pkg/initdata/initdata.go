@@ -111,11 +111,11 @@ func CccoInitdata(contract, encodedHdrBin string, extraRootCerts []string) (stri
 	return encodedString, computeSha256(contract), computeSha256(encodedString), nil
 }
 
-// validateTomlSafe rejects input that would terminate the TOML string it is embedded in.
+// validateTomlSafe rejects input that would terminate or alter the TOML string it is embedded in.
 // The contract and header are written into a triple single-quoted literal string, and each
 // certificate into a triple double-quoted string nested inside the cdh.toml literal. text/template
-// does not escape any of this, so an embedded delimiter would end the string early and produce
-// invalid or altered TOML.
+// does not escape any of this, so an embedded delimiter would end the string early and a backslash
+// would be interpreted as a TOML escape sequence, producing invalid or altered TOML.
 func validateTomlSafe(contract, encodedHdrBin string, extraRootCerts []string) error {
 	const literalDelimiter, basicDelimiter = "'''", `"""`
 
@@ -128,6 +128,9 @@ func validateTomlSafe(contract, encodedHdrBin string, extraRootCerts []string) e
 	for i, cert := range extraRootCerts {
 		if strings.Contains(cert, literalDelimiter) || strings.Contains(cert, basicDelimiter) {
 			return fmt.Errorf("extra root certificate %d must not contain %s or %s", i+1, literalDelimiter, basicDelimiter)
+		}
+		if strings.Contains(cert, `\`) {
+			return fmt.Errorf("extra root certificate %d must not contain backslashes", i+1)
 		}
 	}
 	return nil

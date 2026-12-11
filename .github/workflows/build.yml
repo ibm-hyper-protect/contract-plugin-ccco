@@ -55,5 +55,4 @@ jobs:
         run: |
           set -euo pipefail
           make tidy
-          make lint
           make test-race

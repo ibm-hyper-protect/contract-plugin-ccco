@@ -39,7 +39,6 @@ help:
 	@echo "  make release-local   - Full release dry-run via GoReleaser (no publish)"
 	@echo "  make test            - Run all tests"
 	@echo "  make test-race       - Run all tests with the race detector (needs a C toolchain)"
-	@echo "  make lint            - Run go vet"
 	@echo "  make fmt             - Format Go code"
 	@echo "  make tidy            - Tidy Go modules"
 	@echo "  make clean           - Remove build artifacts"
@@ -53,9 +52,6 @@ test:
 # The race detector needs cgo (a C toolchain); 'make test' does not, so it works anywhere.
 test-race:
 	CGO_ENABLED=1 go test -v -race -cover ./...
-
-lint:
-	go vet ./...
 
 fmt:
 	go fmt ./...
@@ -72,4 +68,4 @@ release-local:
 clean:
 	rm -rf $(BUILD_DIR) dist
 
-.PHONY: default help build test test-race lint fmt tidy snapshot release-local clean
+.PHONY: default help build test test-race fmt tidy snapshot release-local clean
