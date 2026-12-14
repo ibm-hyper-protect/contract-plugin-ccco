@@ -163,7 +163,7 @@ Sample inputs and the expected outputs are in [`samples/ccco/`](../samples/ccco)
 
 Fetch OCI image metadata from a container registry and generate a Kubernetes pod YAML template with the correct env, entrypoint, user, and port overrides for use with the `registryMapping` feature of confidential-containers workload contracts.
 
-The command first prints `Image user: <value>` and then the YAML, which starts with the comment `# image user: <value>`. For numeric UIDs the generated spec includes a `securityContext.runAsUser` entry (and `runAsGroup` when the image uses `UID:GID`). For named users (e.g. `nobody`) the securityContext is omitted and the name is surfaced only in the header comment. When the image declares no user at all the comment reads `# image user: no user specified`. If a numeric UID image also sets an environment variable whose name contains `USER` and whose value looks like a username (e.g. `PGUSER=postgres`), that username is shown in the header comment, while `runAsUser` keeps the numeric UID.
+The command prints the YAML, which starts with the comment `# image user: <value>`. For numeric UIDs the generated spec includes a `securityContext.runAsUser` entry (and `runAsGroup` when the image uses `UID:GID`). For named users (e.g. `nobody`) the securityContext is omitted and the name is surfaced only in the header comment. When the image declares no user at all the comment reads `# image user: no user specified`. If a numeric UID image also sets an environment variable whose name contains `USER` and whose value looks like a username (e.g. `PGUSER=postgres`), that username is shown in the header comment, while `runAsUser` keeps the numeric UID.
 
 #### Usage
 
@@ -191,7 +191,6 @@ contract-cli ccco image-spec --in docker.io/nginxinc/nginx-unprivileged:stable-a
 
 Output:
 ```
-Image user: 101
 # image user: 101
 spec:
     containers:
@@ -232,7 +231,6 @@ contract-cli ccco image-spec --in registry.k8s.io/pause:3.9
 
 Output:
 ```
-Image user: 65535:65535
 # image user: 65535:65535
 spec:
     containers:
@@ -257,7 +255,6 @@ contract-cli ccco image-spec --in quay.io/prometheus/prometheus:latest
 
 Output:
 ```
-Image user: nobody
 # image user: nobody
 spec:
     containers:
@@ -286,7 +283,6 @@ contract-cli ccco image-spec --in quay.io/fedora/fedora:38
 
 Output:
 ```
-Image user: no user specified
 # image user: no user specified
 spec:
     containers:

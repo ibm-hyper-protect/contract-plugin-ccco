@@ -116,6 +116,30 @@ func TestGeneratePodYAMLTemplate_MultipleExposedPorts(t *testing.T) {
 	assert.Contains(t, out, "containerPort: 50000")
 	assert.Contains(t, out, "containerPort: 55000")
 	assert.Contains(t, out, "containerPort: 22")
+
+	// Ports are emitted in sorted order of their "<port>/<proto>" key.
+	i22 := strings.Index(out, "containerPort: 22\n")
+	i50000 := strings.Index(out, "containerPort: 50000\n")
+	i55000 := strings.Index(out, "containerPort: 55000\n")
+	assert.True(t, i22 < i50000 && i50000 < i55000, "ports must be in sorted order:\n%s", out)
+}
+
+// Output and checksum must be identical across runs; map iteration order is random,
+// so repeat enough times to make an unsorted implementation fail reliably.
+func TestGeneratePodYAMLTemplate_DeterministicPortOrder(t *testing.T) {
+	ports := map[string]struct{}{
+		"8080/tcp": {}, "443/tcp": {}, "22/tcp": {}, "5353/udp": {}, "9090/tcp": {},
+	}
+	cfg := makeConfig("", nil, nil, nil, ports, "")
+
+	wantYAML, _, _, wantSha, err := generatePodYAMLTemplate("example.com/img:tag", cfg, "app")
+	require.NoError(t, err)
+	for i := 0; i < 50; i++ {
+		gotYAML, _, _, gotSha, err := generatePodYAMLTemplate("example.com/img:tag", cfg, "app")
+		require.NoError(t, err)
+		require.Equal(t, wantYAML, gotYAML)
+		require.Equal(t, wantSha, gotSha)
+	}
 }
 
 func TestFetchImageConfig_EmptyRef(t *testing.T) {

@@ -22,6 +22,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -176,7 +177,14 @@ func generatePodYAMLTemplate(imageRef string, cfg *v1.Config, containerName stri
 		cs.SecurityContext = sc
 	}
 
+	// Map iteration order is random; sort so the YAML and its checksum are stable.
+	exposed := make([]string, 0, len(cfg.ExposedPorts))
 	for p := range cfg.ExposedPorts {
+		exposed = append(exposed, p)
+	}
+	sort.Strings(exposed)
+
+	for _, p := range exposed {
 		proto := "TCP"
 		portStr := p
 		if idx := strings.Index(p, "/"); idx != -1 {
