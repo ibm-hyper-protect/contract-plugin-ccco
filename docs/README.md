@@ -29,6 +29,7 @@ For the Go API that backs these commands, see the [Public API documentation](../
 - [Invoking the Plugin](#invoking-the-plugin)
 - [Commands](#commands)
   - [initdata](#initdata)
+  - [rego-generator](#rego-generator)
 - [Releases and Updates](#releases-and-updates)
 - [Troubleshooting](#troubleshooting)
 
@@ -156,6 +157,116 @@ The command, flags and output are identical to the built-in `contract-cli initda
 
 Sample inputs and the expected outputs are in [`samples/ccco/`](../samples/ccco).
 
+### rego-generator
+
+Generate an Open Policy Agent (OPA) Rego policy from a Kubernetes resource. The policy contains `allow_image()` and `allow_command()` rules for the container images and commands in the pod spec, and can be used with the Kata Agent Policy to enforce security policies for confidential containers.
+
+Use `--format` to control what is written to stdout or to file:
+
+| `--format` | stdout | with `--out` |
+|------------|--------|--------------|
+| `base64` *(default)* | prints the Base64 policy only | writes `<stem>_base64` only |
+| `text` | prints the plain Rego policy only | writes `<stem>.rego` only |
+| `both` | prints both | writes both files |
+
+No separate Base64 encoding step is required.
+
+#### Usage
+
+```bash
+contract-cli ccco rego-generator [flags]
+```
+
+#### Flags
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--in` | string | Yes | Path to Kubernetes pod YAML file (use `-` for standard input) |
+| `--out` | string | No | Path to save the generated output. Used as a file name stem; prints to stdout if not specified |
+| `--format` | string | No | `base64` (default) writes only the Base64-encoded policy, `text` only the plain Rego policy, `both` writes both |
+| `-h, --help` | - | No | Display help information |
+
+#### Supported Resource Types
+
+| Kind | Pod spec location |
+|------|-------------------|
+| `Pod` | directly |
+| `Deployment` | `spec.template` |
+| `StatefulSet` | `spec.template` |
+| `DaemonSet` | `spec.template` |
+| `CronJob` | `spec.jobTemplate.spec.template` |
+
+#### Output Files
+
+Files written when `--out policy` is specified (stem `policy`):
+
+| `--format` | Files written |
+|------------|---------------|
+| `base64` *(default)* | `policy_base64` |
+| `text` | `policy.rego` |
+| `both` | `policy.rego` + `policy_base64` |
+
+The `policy_base64` value maps directly to `confidential-containers.regoValidator.policy` in the contract workload section.
+
+#### Examples
+
+**Print the Base64-encoded policy to stdout:**
+```bash
+contract-cli ccco rego-generator --in pod.yaml
+```
+
+**Print the plain Rego policy:**
+```bash
+contract-cli ccco rego-generator --in pod.yaml --format text
+```
+
+**Write both outputs to files:**
+```bash
+contract-cli ccco rego-generator --in pod.yaml --format both --out policy
+# creates policy.rego and policy_base64
+```
+
+**Using standard input:**
+```bash
+cat pod.yaml | contract-cli ccco rego-generator --in -
+```
+
+**End-to-end: generate the policy and embed it in a contract workload section:**
+```bash
+# Step 1 - generate the Base64 policy file (default format)
+contract-cli ccco rego-generator --in pod.yaml --out policy
+# Output:
+#   Successfully generated Rego policy (base64): policy_base64
+
+# Step 2 - read the ready-to-use Base64 value (no manual encoding needed)
+POLICY_B64=$(cat policy_base64)
+
+# Step 3 - use it in the contract workload YAML under confidential-containers.regoValidator.policy
+cat <<EOF > workload.yaml
+type: workload
+confidential-containers:
+  regoValidator:
+    policy: ${POLICY_B64}
+EOF
+```
+
+#### Output Format
+
+The command outputs a complete OPA v1 Rego policy including:
+- `CreateContainerRequest` - wiring rule that requires both `allow_image` and `allow_command`
+- OCP baseline `allow_image` / `allow_command` - admits the Kata pause/infra containers
+- Per-container `allow_image()` rules - an anchored regex per unique image
+- Per-container `allow_command()` rules - strict (with `count(args)` and per-index checks) for containers with an explicit `command` / `args`, permissive (image only) for ENTRYPOINT-only containers
+- Named script validator functions for multi-line shell script arguments
+
+#### Notes
+
+- Supported resource kinds: `Pod`, `Deployment`, `StatefulSet`, `DaemonSet` and `CronJob`. For all but `Pod`, the pod template (`spec.template`) is used
+- With `--out`, `--format text` writes `<out>.rego` (an `--out` that already ends in `.rego` is used as is) and `--format base64` writes `<out>_base64`
+- The `Base64` output is the standard Base64 encoding of the plain Rego policy
+- Images are matched by an anchored regular expression, so only the exact image reference in the pod spec is allowed
+- The command is identical to the built-in `contract-cli rego-generator`; only the invocation prefix changes (`contract-cli ccco rego-generator ...`)
+
 ---
 
 ## Releases and Updates
@@ -182,3 +293,6 @@ See [MAINTAINERS.md](../MAINTAINERS.md) for the release process.
 | Install fails with a checksum error | `checksums.txt` is missing from the release or does not list your platform's asset. Do not use `--insecure` unless you trust the source |
 | `required parameter is empty` | The contract read from `--in` was empty |
 | `unable to encode SE header binary to base64: required parameter is empty` | The file given to `--sehdr` is empty |
+| `unsupported resource kind: <kind> (supported: Pod, Deployment, StatefulSet, DaemonSet, CronJob)` | The input to `rego-generator` is a different Kubernetes kind. Pass one of the supported kinds |
+| `missing or invalid 'spec.template' field in <kind>` | The Deployment, StatefulSet or DaemonSet given to `rego-generator` has no pod template. For a CronJob the missing field is reported as `spec.jobTemplate.spec.template` |
+| `failed to generate Rego policy: pod spec contains no containers with a valid image` | No container in the resource has a non-empty `image` |

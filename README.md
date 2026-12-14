@@ -60,7 +60,10 @@ IBM Confidential Computing services protect data in use by leveraging the IBM Se
   - Peer Pod and Baremetal solutions
   - Optional embedding of extra root certificates into `cdh.toml`
   - Reads the contract from a file or standard input
-- **Go library** — The same logic is available to Go programs through `pkg/initdata`
+- **`rego-generator`** — Generate an OPA Rego policy (`allow_image()` / `allow_command()` rules) from a Kubernetes Pod, Deployment, StatefulSet, DaemonSet or CronJob YAML
+  - Output as Base64 (default), plain Rego text, or both
+  - Reads the resource from a file or standard input
+- **Go library** — The same logic is available to Go programs through `pkg/initdata` and `pkg/rego`
 - **Prebuilt binaries** for Linux (amd64, arm64, s390x, ppc64le), macOS (amd64, arm64) and Windows (amd64, arm64), each published with a SHA-256 checksum and a CycloneDX SBOM
 
 ## Installation
@@ -130,7 +133,15 @@ contract-cli ccco initdata \
 cat signed_encrypted_contract.yaml | contract-cli ccco initdata --in -
 ```
 
+**Generate a Rego policy from a pod spec:**
+
+```bash
+contract-cli ccco rego-generator --in pod.yaml --format both --out policy
+```
+
 ## Usage
+
+### initdata
 
 ```bash
 contract-cli ccco initdata [flags]
@@ -144,26 +155,43 @@ contract-cli ccco initdata [flags]
 | `--out` | string | No | Path to store gzipped & encoded initdata value |
 | `-h, --help` | - | No | Display help information |
 
+### rego-generator
+
+```bash
+contract-cli ccco rego-generator [flags]
+```
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--in` | string | Yes | Path to Kubernetes pod YAML file (use `-` for standard input) |
+| `--out` | string | No | Path stem for the generated output (prints to stdout if not specified) |
+| `--format` | string | No | `base64` (default), `text` or `both` |
+| `-h, --help` | - | No | Display help information |
+
 See the [command reference](docs/README.md) for details.
 
 ## Using as a Go Library
 
-The initdata logic is exposed as a public Go package:
+The initdata and Rego logic is exposed as public Go packages:
 
 ```go
-import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+import (
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/rego"
+)
 
 encoded, inputSHA256, outputSHA256, err := initdata.CccoInitdata(contractYAML, "", nil)
+policy, podYAMLBase64, policyBase64, err := rego.GenerateRegoPolicy(podYAML, "")
 ```
 
-The function has the same signature and behavior as `contract.CccoInitdata` in [contract-go](https://github.com/ibm-hyper-protect/contract-go). See the [API documentation](pkg/docs/README.md).
+The functions have the same signatures and behavior as `contract.CccoInitdata` and `rego.GenerateRegoPolicy` in [contract-go](https://github.com/ibm-hyper-protect/contract-go). See the [API documentation](pkg/docs/README.md).
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
 | [Command Reference](docs/README.md) | Usage, flags and examples for every plugin command |
-| [Public API](pkg/docs/README.md) | Go API reference for `pkg/initdata` |
+| [Public API](pkg/docs/README.md) | Go API reference for `pkg/initdata` and `pkg/rego` |
 | [Plugin Developer Guide](https://github.com/ibm-hyper-protect/contract-cli/blob/main/docs/plugins.md) | How `contract-cli` plugins are built, named, released and installed |
 | [Contributing](CONTRIBUTING.md) | How to contribute |
 | [Maintainers](MAINTAINERS.md) | Release process |
