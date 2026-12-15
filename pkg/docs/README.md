@@ -19,7 +19,7 @@ limitations under the License.
 
 ## Introduction
 
-The `pkg/initdata` package exposes the logic behind `contract-cli ccco initdata` as a public Go API. It is a migration of `contract.CccoInitdata` from [contract-go](https://github.com/ibm-hyper-protect/contract-go) and keeps the same signature, return values, error messages and output bytes.
+The `pkg/initdata` and `pkg/sealedsecret` packages expose the logic behind `contract-cli ccco initdata` and `contract-cli ccco sealed-secret` as a public Go API. They are migrations of `contract.CccoInitdata` and `secrets.CccoSealedSecret` from [contract-go](https://github.com/ibm-hyper-protect/contract-go) and keep the same signatures, return values and error messages.
 
 For the command-line interface, see the [Command Reference](../../docs/README.md).
 
@@ -28,6 +28,7 @@ For the command-line interface, see the [Command Reference](../../docs/README.md
 - [Installation](#installation)
 - [CCCO Functions](#ccco-functions)
   - [CccoInitdata](#cccoinitdata)
+  - [CccoSealedSecret](#cccosealedsecret)
 
 ## Installation
 
@@ -37,9 +38,10 @@ go get github.com/ibm-hyper-protect/contract-plugin-ccco
 
 ```go
 import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/sealedsecret"
 ```
 
-The package has no external dependencies beyond the Go standard library and does not require OpenSSL.
+The packages have no external dependencies beyond the Go standard library and do not require OpenSSL.
 
 ## CCCO Functions
 
@@ -209,3 +211,101 @@ Quotes shorter than the delimiter (for example a single `'` or `""`) are allowed
 - `"failed while parsing the template toml"` - Error while parsing the initdata TOML template
 - `"failed while creating initdata.toml"` - Failed while rendering the encrypted contract into the template
 - `"failed while gzipping initdata"` - Failed while compressing the initdata.toml content
+
+### CccoSealedSecret
+
+Encrypts a secret using AES-256-GCM with RSA key wrapping and RSA-SHA512 signing for CCCO workload or environment configurations. The output is in JWS compact serialization format (`sealed.<header>.<payload>.<signature>`) and can be pasted into a contract.
+
+**Package:** `github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/sealedsecret`
+
+**Signature:**
+```go
+func CccoSealedSecret(secret, secretType, encryptionKey, signingKey string) (string, string, string, string, string, error)
+```
+
+**Parameters:**
+
+| Parameter | Type | Required/Optional | Description |
+|-----------|------|-------------------|-------------|
+| `secret` | `string` | Required | The plaintext secret to encrypt |
+| `secretType` | `string` | Required | Either `"workload"` or `"env"`. Determines the key IDs used in the sealed secret |
+| `encryptionKey` | `string` | Optional | RSA private key for encryption, as a PEM string (PKCS#1 or PKCS#8). Pass `""` to generate a new 2048-bit key |
+| `signingKey` | `string` | Optional | RSA private key for signing, as a PEM string (PKCS#1 or PKCS#8). Pass `""` to generate a new 2048-bit key |
+
+**Secret Types:**
+
+| Value | Key IDs Used |
+|-------|--------------|
+| `"workload"` | `workload_decrypt`, `workload_verify` |
+| `"env"` | `env_decrypt`, `env_verify` |
+
+**Returns:**
+
+| Return | Type | Description |
+|--------|------|-------------|
+| Sealed Secret | `string` | The encrypted secret in JWS compact serialization format |
+| Decryption Private Key | `string` | RSA private key for decryption (PEM). **Store it securely**: it is needed to decrypt the secret |
+| Verification Public Key | `string` | RSA public key for signature verification (PEM) |
+| Input Checksum | `string` | SHA-256 hash of the input plaintext secret |
+| Output Checksum | `string` | SHA-256 hash of the sealed secret |
+| Error | `error` | Error if encryption fails or inputs are invalid |
+
+**Example 1: Generate new keys:**
+```go
+package main
+
+import (
+    "fmt"
+    "log"
+    "os"
+
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/sealedsecret"
+)
+
+func main() {
+    sealed, decryptionKey, verificationKey, inputHash, outputHash, err := sealedsecret.CccoSealedSecret(
+        "my-database-password",
+        "workload",
+        "", // generate a new encryption key
+        "", // generate a new signing key
+    )
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Println(sealed)
+    fmt.Printf("Input SHA256: %s\nOutput SHA256: %s\n", inputHash, outputHash)
+
+    // The decryption key is private: restrict its permissions.
+    if err := os.WriteFile("decryption-key.pem", []byte(decryptionKey), 0600); err != nil {
+        log.Fatal(err)
+    }
+    if err := os.WriteFile("verification-key.pem", []byte(verificationKey), 0644); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+**Example 2: Use existing keys:**
+```go
+encKey, err := os.ReadFile("encryption.pem")
+if err != nil {
+    log.Fatal(err)
+}
+signKey, err := os.ReadFile("signing.pem")
+if err != nil {
+    log.Fatal(err)
+}
+
+sealed, _, _, _, _, err := sealedsecret.CccoSealedSecret("value123", "env", string(encKey), string(signKey))
+```
+
+When you pass your own `encryptionKey`, the same key is returned as the Decryption Private Key. If you pass only one of the two keys, a new key is generated for the other.
+
+**Common Errors:**
+- `"secret cannot be empty"` - The secret is empty
+- `"invalid secret type: must be 'workload' or 'env'"` - `secretType` is neither value
+- `"failed to extract public key from encryption private key"` - `encryptionKey` is not a valid RSA private key in PEM format
+- `"failed to extract public key from signing private key"` - `signingKey` is not a valid RSA private key in PEM format
+- `"failed to generate encryption key pair"` / `"failed to generate signing key pair"` - Key generation failed
+- `"failed to encrypt secret"` - Encryption or signing failed

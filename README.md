@@ -60,7 +60,11 @@ IBM Confidential Computing services protect data in use by leveraging the IBM Se
   - Peer Pod and Baremetal solutions
   - Optional embedding of extra root certificates into `cdh.toml`
   - Reads the contract from a file or standard input
-- **Go library** — The same logic is available to Go programs through `pkg/initdata`
+- **`sealed-secret`** — Generate a sealed secret for the `env` or `workload` section of a contract
+  - AES-256-GCM encryption with RSA key wrapping and RSA-SHA512 signing
+  - Generates new key pairs, or uses your own `--encryptionkey` and `--signingkey`
+  - Prints JSON to standard output, or writes the sealed secret and keys to files
+- **Go library** — The same logic is available to Go programs through `pkg/initdata` and `pkg/sealedsecret`
 - **Prebuilt binaries** for Linux (amd64, arm64, s390x, ppc64le), macOS (amd64, arm64) and Windows (amd64, arm64), each published with a SHA-256 checksum and a CycloneDX SBOM
 
 ## Installation
@@ -130,7 +134,15 @@ contract-cli ccco initdata \
 cat signed_encrypted_contract.yaml | contract-cli ccco initdata --in -
 ```
 
+**Seal a secret for the `workload` section of a contract:**
+
+```bash
+contract-cli ccco sealed-secret --in "my-database-password" --type workload --out sealed_secret.txt
+```
+
 ## Usage
+
+### initdata
 
 ```bash
 contract-cli ccco initdata [flags]
@@ -146,24 +158,46 @@ contract-cli ccco initdata [flags]
 
 See the [command reference](docs/README.md) for details.
 
-## Using as a Go Library
+### sealed-secret
 
-The initdata logic is exposed as a public Go package:
-
-```go
-import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
-
-encoded, inputSHA256, outputSHA256, err := initdata.CccoInitdata(contractYAML, "", nil)
+```bash
+contract-cli ccco sealed-secret [flags]
 ```
 
-The function has the same signature and behavior as `contract.CccoInitdata` in [contract-go](https://github.com/ibm-hyper-protect/contract-go). See the [API documentation](pkg/docs/README.md).
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--in` | string | Yes | Secret for sealing (provide as string or file path, use `-` for standard input) |
+| `--type` | string | Yes | Type of secret: `env` for the env section of a contract or `workload` for the workload section |
+| `--out` | string | No | 1 or 3 comma-separated output file paths: `<sealed-secret>[,<decryption-key>,<verification-key>]`. Omit to print JSON to stdout |
+| `--encryptionkey` | string | No | Path to an RSA private key for encryption (a new key is generated if not provided) |
+| `--signingkey` | string | No | Path to an RSA private key for signing (a new key is generated if not provided) |
+| `-h, --help` | - | No | Display help information |
+
+See the [command reference](docs/README.md) for details.
+
+## Using as a Go Library
+
+The command logic is exposed as public Go packages:
+
+```go
+import (
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/sealedsecret"
+)
+
+encoded, inputSHA256, outputSHA256, err := initdata.CccoInitdata(contractYAML, "", nil)
+
+sealed, decryptionKey, verificationKey, inputSHA256, outputSHA256, err := sealedsecret.CccoSealedSecret("my-secret", "workload", "", "")
+```
+
+`initdata.CccoInitdata` has the same signature and behavior as `contract.CccoInitdata`, and `sealedsecret.CccoSealedSecret` as `secrets.CccoSealedSecret`, in [contract-go](https://github.com/ibm-hyper-protect/contract-go). See the [API documentation](pkg/docs/README.md).
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
 | [Command Reference](docs/README.md) | Usage, flags and examples for every plugin command |
-| [Public API](pkg/docs/README.md) | Go API reference for `pkg/initdata` |
+| [Public API](pkg/docs/README.md) | Go API reference for `pkg/initdata` and `pkg/sealedsecret` |
 | [Plugin Developer Guide](https://github.com/ibm-hyper-protect/contract-cli/blob/main/docs/plugins.md) | How `contract-cli` plugins are built, named, released and installed |
 | [Contributing](CONTRIBUTING.md) | How to contribute |
 | [Maintainers](MAINTAINERS.md) | Release process |

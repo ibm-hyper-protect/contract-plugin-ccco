@@ -48,6 +48,14 @@ func ReadDataFromFile(filePath string) (string, error) {
 	return string(content), nil
 }
 
+// GetDataFromFile reads the file at the given path, returning an empty string when the path is empty.
+func GetDataFromFile(filePath string) (string, error) {
+	if filePath == "" {
+		return "", nil
+	}
+	return ReadDataFromFile(filePath)
+}
+
 // ReadDataFromStdin reads data from standard input.
 func ReadDataFromStdin() (string, error) {
 	content, err := io.ReadAll(os.Stdin)

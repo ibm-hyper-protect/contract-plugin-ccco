@@ -111,3 +111,20 @@ func TestSetCustomHelpTemplate(t *testing.T) {
 	assert.Contains(t, output, "Optional Flags:")
 	assert.Contains(t, output, "--optional-flag")
 }
+
+func TestGetDataFromFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "get_data.txt")
+	require.NoError(t, os.WriteFile(testFile, []byte("file-data"), 0600))
+
+	content, err := GetDataFromFile(testFile)
+	require.NoError(t, err)
+	assert.Equal(t, "file-data", content)
+
+	content, err = GetDataFromFile("")
+	require.NoError(t, err)
+	assert.Equal(t, "", content)
+
+	_, err = GetDataFromFile(filepath.Join(tmpDir, "missing.txt"))
+	assert.Error(t, err)
+}
