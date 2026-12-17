@@ -19,7 +19,7 @@ limitations under the License.
 
 ## Introduction
 
-The `pkg/initdata` package exposes the logic behind `contract-cli ccco initdata` as a public Go API. It is a migration of `contract.CccoInitdata` from [contract-go](https://github.com/ibm-hyper-protect/contract-go) and keeps the same signature, return values, error messages and output bytes.
+The `pkg/initdata` and `pkg/imagespec` packages expose the logic behind `contract-cli ccco initdata` and `contract-cli ccco image-spec` as a public Go API. They are migrations of `contract.CccoInitdata` and `imagespec.CccoGenerateImageSpec` from [contract-go](https://github.com/ibm-hyper-protect/contract-go) and keep the same signatures, return values, error messages and output bytes.
 
 For the command-line interface, see the [Command Reference](../../docs/README.md).
 
@@ -28,6 +28,7 @@ For the command-line interface, see the [Command Reference](../../docs/README.md
 - [Installation](#installation)
 - [CCCO Functions](#ccco-functions)
   - [CccoInitdata](#cccoinitdata)
+  - [CccoGenerateImageSpec](#cccogenerateimagespec)
 
 ## Installation
 
@@ -37,9 +38,10 @@ go get github.com/ibm-hyper-protect/contract-plugin-ccco
 
 ```go
 import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/initdata"
+import "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/imagespec"
 ```
 
-The package has no external dependencies beyond the Go standard library and does not require OpenSSL.
+`pkg/initdata` has no external dependencies beyond the Go standard library and does not require OpenSSL. `pkg/imagespec` additionally depends on [go-containerregistry](https://github.com/google/go-containerregistry) and `gopkg.in/yaml.v3`.
 
 ## CCCO Functions
 
@@ -209,3 +211,68 @@ Quotes shorter than the delimiter (for example a single `'` or `""`) are allowed
 - `"failed while parsing the template toml"` - Error while parsing the initdata TOML template
 - `"failed while creating initdata.toml"` - Failed while rendering the encrypted contract into the template
 - `"failed while gzipping initdata"` - Failed while compressing the initdata.toml content
+
+### CccoGenerateImageSpec
+
+Fetches the OCI image config from a registry and generates a Kubernetes pod YAML snippet with the env, entrypoint, user, working directory and port overrides for use with the `registryMapping` feature of confidential-containers workload contracts.
+
+**Package:** `github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/imagespec`
+
+**Signature:**
+```go
+func CccoGenerateImageSpec(imageRef, containerName, username, password string) (string, string, string, string, error)
+```
+
+**Parameters:**
+
+| Parameter | Type | Required/Optional | Description |
+|-----------|------|-------------------|-------------|
+| `imageRef` | `string` | Required | Fully-qualified image reference (e.g. `quay.io/fedora/fedora:38`) |
+| `containerName` | `string` | Optional | Container name in the generated spec. Pass `""` to derive it from the image name |
+| `username` | `string` | Optional | Registry username. Pass `""` together with `password` for anonymous access |
+| `password` | `string` | Optional | Registry password or API key |
+
+**Returns:**
+
+| Return | Type | Description |
+|--------|------|-------------|
+| Pod YAML | `string` | `# image user: <user>` comment followed by the `spec.containers` YAML snippet |
+| Image User | `string` | Username (e.g. `postgres`), raw UID (e.g. `26`), or `no user specified` |
+| Input Checksum | `string` | SHA256 of `imageRef` |
+| Output Checksum | `string` | SHA256 of the generated YAML (excluding the `# image user:` comment) |
+| Error | `error` | Error if the reference is invalid or the image cannot be fetched |
+
+**Example:**
+```go
+package main
+
+import (
+    "fmt"
+    "log"
+
+    "github.com/ibm-hyper-protect/contract-plugin-ccco/pkg/imagespec"
+)
+
+func main() {
+    podYAML, imageUser, inputHash, outputHash, err := imagespec.CccoGenerateImageSpec(
+        "quay.io/sclorg/postgresql-15-c9s:latest",
+        "postgres", // container name; "" derives it from the image reference
+        "",         // no registry username (anonymous access)
+        "",         // no registry password
+    )
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Println(podYAML)
+    fmt.Printf("Image user: %s\n", imageUser)
+    fmt.Printf("Input SHA256: %s\n", inputHash)
+    fmt.Printf("Output SHA256: %s\n", outputHash)
+}
+```
+
+**Common Errors:**
+- `"imageRef must not be empty"` - The image reference is empty
+- `"failed to parse image reference"` - The image reference is malformed
+- `"failed to fetch image"` - The registry is unreachable, or the image needs credentials
+- `"failed to read config from image"` - The image config could not be read
